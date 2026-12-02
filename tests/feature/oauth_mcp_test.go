@@ -2,10 +2,12 @@ package feature_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -255,7 +257,9 @@ func TestMCPRejectsOtherHosts(t *testing.T) {
 	send := func(host string) *webtest.Response {
 		request := httptest.NewRequest(http.MethodPost, "/mcp", bytes.NewReader(body))
 		request.Host = host
-		request.RemoteAddr = "127.0.0.1:41234"
+		// As behind a proxy on the same machine, the connection is on loopback...
+		local := &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 8000}
+		request = request.WithContext(context.WithValue(request.Context(), http.LocalAddrContextKey, local))
 		request.Header.Set("Content-Type", "application/json")
 		request.Header.Set("Accept", "application/json, text/event-stream")
 
@@ -263,7 +267,6 @@ func TestMCPRejectsOtherHosts(t *testing.T) {
 	}
 
 	send("evil.example.net").AssertForbidden()
-	// A proxy on the same machine forwards the app's own host...
 	send("example.com").AssertOK()
 }
 

@@ -1,11 +1,13 @@
 package feature_test
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strings"
@@ -27,7 +29,7 @@ const (
 	verifier    = "dBjftJeZ4CVP-mJ92K9mJ6tYfTnq9pS3zPkNWcR0nE8xbQ"
 )
 
-const appURL = "http://localhost:8000"
+const appURL = "http://example.com"
 
 func challenge() string {
 	sum := sha256.Sum256([]byte(verifier))
@@ -242,6 +244,27 @@ func TestSearchDocsStreamsProgressWhenAsked(t *testing.T) {
 	if last := strings.LastIndex(streamed.Body, "notifications/progress"); last > strings.Index(streamed.Body, `"result"`) {
 		t.Fatal("the result arrived before the progress")
 	}
+}
+
+func TestMCPRejectsOtherHosts(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	issued := signIn(t, client, &user)
+
+	body := []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`)
+	send := func(host string) *webtest.Response {
+		request := httptest.NewRequest(http.MethodPost, "/mcp", bytes.NewReader(body))
+		request.Host = host
+		request.RemoteAddr = "127.0.0.1:41234"
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Accept", "application/json, text/event-stream")
+
+		return client.WithToken(issued.AccessToken).Do(request)
+	}
+
+	send("evil.example.net").AssertForbidden()
+	// A proxy on the same machine forwards the app's own host...
+	send("example.com").AssertOK()
 }
 
 func TestReadDocReadsASection(t *testing.T) {

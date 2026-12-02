@@ -12,9 +12,14 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
+	"slices"
+	"strings"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"go.laravel.com/config"
 )
 
 // Server is an MCP server and the tools it offers, like a Server class in
@@ -54,10 +59,18 @@ func (s *Server) Tool(tools ...*Tool) *Server {
 // case the answer is a text/event-stream that carries the progress first.
 func (s *Server) Handler() http.Handler {
 	build := func(hr *http.Request) *sdk.Server { return s.build(hr) }
-	plain := sdk.NewStreamableHTTPHandler(build, &sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
-	streaming := sdk.NewStreamableHTTPHandler(build, &sdk.StreamableHTTPOptions{Stateless: true})
+	// The SDK refuses every non-localhost Host on a loopback connection, which
+	// is how a platform's proxy reaches the app, so allowedHost replaces it...
+	plain := sdk.NewStreamableHTTPHandler(build, &sdk.StreamableHTTPOptions{Stateless: true, JSONResponse: true, DisableLocalhostProtection: true})
+	streaming := sdk.NewStreamableHTTPHandler(build, &sdk.StreamableHTTPOptions{Stateless: true, DisableLocalhostProtection: true})
 
 	return http.HandlerFunc(func(w http.ResponseWriter, hr *http.Request) {
+		if !allowedHost(hr) {
+			http.Error(w, "Forbidden: invalid Host header", http.StatusForbidden)
+
+			return
+		}
+
 		if hr.Method != http.MethodPost {
 			plain.ServeHTTP(w, hr)
 
@@ -97,6 +110,22 @@ func (s *Server) build(hr *http.Request) *sdk.Server {
 	}
 
 	return server
+}
+
+// allowedHost guards against DNS rebinding: requests must name the app's own
+// host from APP_URL, or a loopback host.
+func allowedHost(hr *http.Request) bool {
+	host := hr.Host
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	if slices.Contains([]string{"localhost", "127.0.0.1", "::1", "[::1]"}, host) {
+		return true
+	}
+
+	app, err := url.Parse(config.From(hr.Context()).App.URL)
+
+	return err == nil && strings.EqualFold(host, app.Hostname())
 }
 
 // wantsProgress reports whether a JSON-RPC message asks for progress updates.

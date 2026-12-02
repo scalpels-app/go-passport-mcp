@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Authorize {{.Client}}</title>
+    <style>
+        body { font-family: ui-sans-serif, system-ui, sans-serif; background: #f8fafc; color: #0f172a; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+        .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 2rem; width: min(26rem, 90vw); box-shadow: 0 1px 3px rgb(0 0 0 / 0.06); }
+        h1 { font-size: 1.25rem; margin: 0 0 0.5rem; }
+        p { color: #475569; }
+        ul { padding-left: 1.25rem; }
+        .actions { display: flex; gap: 0.75rem; margin-top: 1.5rem; }
+        button { flex: 1; padding: 0.6rem 1rem; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.95rem; cursor: pointer; background: #fff; }
+        button.approve { background: #f53003; border-color: #f53003; color: #fff; }
+    </style>
+</head>
+<body>
+    <main class="card">
+        <h1>Authorization request</h1>
+        <p><strong>{{.Client}}</strong> is asking for access to your account.</p>
+        <p>This application will be able to:</p>
+        <ul>
+            {{range .Scopes}}<li><code>{{.}}</code></li>{{end}}
+        </ul>
+        <form method="post" action="/oauth/authorize">
+            {{csrfField}}
+            {{with .Request}}
+            <input type="hidden" name="response_type" value="{{.ResponseType}}">
+            <input type="hidden" name="client_id" value="{{.ClientID}}">
+            <input type="hidden" name="redirect_uri" value="{{.RedirectURI}}">
+            <input type="hidden" name="code_challenge" value="{{.CodeChallenge}}">
+            <input type="hidden" name="code_challenge_method" value="{{.CodeChallengeMethod}}">
+            <input type="hidden" name="scope" value="{{.Scope}}">
+            <input type="hidden" name="state" value="{{.State}}">
+            {{end}}
+            <div class="actions">
+                <button type="submit" name="decision" value="deny">Cancel</button>
+                <button type="submit" name="decision" value="approve" class="approve">Authorize</button>
+            </div>
+        </form>
+    </main>
+</body>
+</html>

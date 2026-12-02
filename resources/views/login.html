@@ -1,0 +1,18 @@
+{{template "layout" .}}
+{{define "title"}}Log in{{end}}
+{{define "content"}}
+<h1>Log in</h1>
+<form method="post" action="/login">
+    {{csrfField}}
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" value="{{old "email"}}" autofocus required>
+    {{with error "email"}}<div class="error">{{.}}</div>{{end}}
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" required>
+    <button type="submit">Log in</button>
+</form>
+<p class="muted">New here? <a href="/register">Create an account</a></p>
+<h2 class="try">Try it from Claude Code</h2>
+<pre>claude mcp add --transport http laravel-go-docs {{.MCPURL}}</pre>
+<p class="muted">Claude Code will open this page to sign you in, then search the Laravel Go docs for you.</p>
+{{end}}

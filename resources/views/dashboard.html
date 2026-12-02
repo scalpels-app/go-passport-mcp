@@ -1,0 +1,17 @@
+{{template "layout" .}}
+{{define "content"}}
+<h1>Hello, {{.Name}}</h1>
+<p>This is an MCP server built with Laravel Go {{.Version}}. Connect your coding agent and it will register itself, send you here to approve access, then call these tools as you:</p>
+<ul class="tools">
+    <li><code>search-docs</code> searches the Laravel Go {{.Version}} docs, streaming progress as it reads each guide.</li>
+    <li><code>read-doc</code> reads a section of the docs.</li>
+    <li><code>who-am-i</code> shows which account and scopes the agent is using.</li>
+</ul>
+<p>In Claude Code:</p>
+<pre>claude mcp add --transport http laravel-go-docs {{.MCPURL}}</pre>
+<p>Or point any MCP client that supports OAuth at <code>{{.MCPURL}}</code>.</p>
+<form method="post" action="/logout">
+    {{csrfField}}
+    <button type="submit" class="secondary">Log out</button>
+</form>
+{{end}}
